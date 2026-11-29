@@ -1783,7 +1783,32 @@
     - platform: template
       value_template: >-
         {{ (is_state('binary_sensor.frontporch_motion', 'on')) and (is_state('binary_sensor.doorbell_zone_person_occupancy', 'on')) }}
+    # "toss and go" deliveries never enter either porch person zone (11-28 3:06 PM):
+    # catch a person in the driveway zone (which covers the front walk) within 60s of
+    # front porch motion, in either order. The cameras don't overlap, so this is a
+    # time-window match. Overhead frontporch camera only: doorbell_motion sees the street
+    # (~150 motion events/day). Fires home or away (user choice 11-28): scr_frontporch_activity
+    # announces always and sends phone/Alexa notifications only when away. With the door-closed
+    # filter below, replaying 11-21..11-28 adds ~9 announcements (1 away = 11-28 3:06 PM delivery).
+    - platform: state
+      id: driveway_after_porch
+      entity_id: binary_sensor.driveway_zone_person_occupancy
+      to: "on"
+    - platform: state
+      id: porch_after_driveway
+      entity_id: binary_sensor.frontporch_motion
+      to: "on"
   conditions:
+    - condition: template # new triggers only: the other camera was active within the last 60s
+      value_template: >-
+        {% if trigger.id in ['driveway_after_porch', 'porch_after_driveway'] %}
+          {% set other = states.binary_sensor.frontporch_motion if trigger.id == 'driveway_after_porch'
+                         else states.binary_sensor.driveway_zone_person_occupancy %}
+          {{ other is not none and (other.state == 'on'
+             or other.last_changed > now() - timedelta(seconds=60)) }}
+        {% else %}
+          true
+        {% endif %}
     - condition: state
       entity_id: binary_sensor.front_door_open
       state: "off"
