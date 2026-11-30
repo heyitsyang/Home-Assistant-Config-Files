@@ -1958,10 +1958,19 @@
         {% else %}
           true
         {% endif %}
-    - condition: state
-      entity_id: binary_sensor.front_door_open
-      state: "off"
-      for: "00:02:00" # do not trigger if someone just closed the door (e.g. to get newspaper)
+    - condition: template # nobody just came out of the house (front door or through the garage):
+      # residents walking out set off the cameras (11-30 6:21 PM: garage door opened -> front lights on ->
+      # porch "motion" -> user walked into the driveway zone -> false visitor announcement).
+      # Front door must be closed and unchanged for 2 min (e.g. getting the newspaper); the garage doors
+      # just must not have moved in 2 min (open or closed), so a garage door left open does not block
+      # announcements. House-to-garage door deliberately excluded: with the garage doors shut it does not
+      # lead outside.
+      value_template: >-
+        {% set ago = now() - timedelta(minutes=2) %}
+        {% set fd = states.binary_sensor.front_door_open %}
+        {{ fd is not none and fd.state == 'off' and fd.last_changed < ago
+           and expand('cover.large_garage_door', 'cover.small_garage_door')
+               | selectattr('last_changed', 'gt', ago) | list | count == 0 }}
     - condition: template # debounce
       value_template: >-
         {{ ( ( as_timestamp(now(), '') - (as_timestamp(state_attr('automation.aut_frontporch_activity', 
