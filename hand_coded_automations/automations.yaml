@@ -1360,14 +1360,6 @@
     - action: valve.close_valve
       target:
         entity_id: valve.water_valve
-    - action: script.scr_say_phrase
-      data:
-        priority: "high"
-        message: "Water Leak detected at the {{ trigger.entity_id|replace('binary_sensor.leak_', '') | replace('_', '') }}"
-    - action: script.scr_say_phrase
-      data:
-        priority: "high"
-        message: "House water has been turned off.  Leak detected at {{ trigger.entity_id }}. Turn on manually when leak is resolved."
     - action: notify.mobile_app_ys_cell
       data:
         title: "House water turned OFF. Leak detected at {{ trigger.entity_id }}."
@@ -1436,6 +1428,15 @@
         entity_id: notify.gmail_to_yang
       data:
         message: "Water leak detected at the {{ trigger.entity_id|replace('binary_sensor.leak_', '') | replace('_', '') }}"
+    # announcements after every notification: a failing announcement must not block phone/Echo/email alerts (11-29)
+    - action: script.scr_say_phrase
+      data:
+        priority: "high"
+        message: "Water Leak detected at the {{ trigger.entity_id|replace('binary_sensor.leak_', '') | replace('_', '') }}"
+    - action: script.scr_say_phrase
+      data:
+        priority: "high"
+        message: "House water has been turned off.  Leak detected at {{ trigger.entity_id }}. Turn on manually when leak is resolved."
     - repeat:
         while:
           - condition: template

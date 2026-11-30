@@ -1222,15 +1222,15 @@ scr_say_phrase:
             - action: media_player.volume_set
               data:
                 entity_id: media_player.office_speakers
-                volume_level: "{{ '%0.2f' | format(states('input_number.office_announce_vol') | float(default=0)  + 0.25) }}" # set high priority speaking volume
+                volume_level: "{{ '%0.2f' | format([states('input_number.office_announce_vol') | float(default=0) + 0.25, 1.0] | min) }}" # high priority speaking volume, +0.25 capped at 1.0 (volume_set rejects > 1)
             - action: media_player.volume_set
               data:
                 entity_id: media_player.greatroom_speakers
-                volume_level: "{{ '%0.2f' | format(states('input_number.greatrm_announce_vol') | float(default=0)  + 0.25) }}" # set high priority speaking volume
+                volume_level: "{{ '%0.2f' | format([states('input_number.greatrm_announce_vol') | float(default=0) + 0.25, 1.0] | min) }}" # high priority speaking volume, +0.25 capped at 1.0 (volume_set rejects > 1)
             - action: media_player.volume_set
               data:
                 entity_id: media_player.garage_speakers
-                volume_level: "{{ '%0.2f' | format(states('input_number.garage_announce_vol') | float(default=0)  + 0.25) }}" # set high priority speaking volume
+                volume_level: "{{ '%0.2f' | format([states('input_number.garage_announce_vol') | float(default=0) + 0.25, 1.0] | min) }}" # high priority speaking volume, +0.25 capped at 1.0 (volume_set rejects > 1)
             - choose:
                 - conditions:
                     - condition: state
