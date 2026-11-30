@@ -955,6 +955,71 @@
                   OpenSprinkler's weather update succeeded. The watering level is now
                   {{ states(os_entity) }}%.
 
+# OpenSprinkler unreachable from HA. The integration polls every 5 s; when polling fails its
+# entities go unavailable. The controller keeps watering on its own schedule, but HA loses
+# status and control, and the weather alert above can't see failures. 1 h rides out HA restarts
+# and brief network blips. Recovery mail is sent only if the outage lasted long enough to alert.
+- id: aut_irrig_opensprinkler_unreachable_notify
+  alias: "aut irrig opensprinkler unreachable notify"
+  initial_state: true
+  mode: queued
+  max_exceeded: silent
+  triggers:
+    - trigger: state
+      id: down
+      entity_id: sensor.garage_opensprinkler_water_level
+      to: "unavailable"
+      for: "01:00:00"
+    - trigger: state
+      id: up
+      entity_id: sensor.garage_opensprinkler_water_level
+      from: "unavailable"
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: down
+          sequence:
+            - variables:
+                msg: |
+                  Home Assistant has not been able to reach the OpenSprinkler controller
+                  (opensprinkler.shencentral.net) since
+                  {{ as_local(trigger.to_state.last_changed).strftime('%-I:%M %p %b %-d') }}.
+                  The controller keeps watering on its own schedule, but Home Assistant has no
+                  status or control, and can't tell whether weather updates are failing.
+                  Check the controller's power and network connection.
+            - action: notify.send_message
+              target:
+                entity_id: notify.gmail_to_yang
+              data:
+                title: "OpenSprinkler unreachable from Home Assistant"
+                message: "{{ msg }}"
+            - action: persistent_notification.create
+              data:
+                notification_id: opensprinkler_unreachable
+                title: "OpenSprinkler unreachable from Home Assistant"
+                message: "{{ msg }}"
+        - conditions:
+            - condition: trigger
+              id: up
+            - condition: template
+              value_template: >-
+                {{ trigger.to_state.state not in ['unavailable', 'unknown'] and
+                   (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() >= 3600 }}
+          sequence:
+            - action: persistent_notification.dismiss
+              data:
+                notification_id: opensprinkler_unreachable
+            - action: notify.send_message
+              target:
+                entity_id: notify.gmail_to_yang
+              data:
+                title: "OpenSprinkler reachable again"
+                message: >-
+                  Home Assistant can reach the OpenSprinkler controller again after
+                  {{ ((trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() / 3600) | round(1) }}
+                  hours. The watering level is {{ trigger.to_state.state }}%.
+
 - id: irrig_leak_zone_1_front
   alias: "irrig leak zone 1 front"
   initial_state: true
