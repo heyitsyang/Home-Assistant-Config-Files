@@ -872,6 +872,89 @@
           sustained - too slow for the per-session leak test to ever catch.
           Suspect a valve diaphragm not seating fully.
 
+# OpenSprinkler weather-update watch. The controller asks its weather service for a watering %
+# about every 6 h; after 24 h with no successful answer it waters at 100%. This alerts after two
+# failed checks in a row (gap >= 11 h), leaving ~12 h before the 100% fallback, and clears when an
+# update succeeds again. Watering itself never depends on this automation.
+#
+# The two timestamps are compared with each other, never with now(): the integration labels the
+# controller's local time as UTC, so each is 5 h off, but their difference is correct. The gap only
+# grows when the controller makes a failed call; if HA can't reach the controller at all the
+# attributes vanish and the template is false.
+- id: aut_irrig_opensprinkler_weather_notify
+  alias: "aut irrig opensprinkler weather notify"
+  initial_state: true
+  mode: queued
+  max_exceeded: silent
+  variables:
+    os_entity: sensor.garage_opensprinkler_water_level
+  triggers:
+    - trigger: template
+      id: failing
+      value_template: >-
+        {% set call = state_attr('sensor.garage_opensprinkler_water_level', 'last_weather_call') %}
+        {% set ok = state_attr('sensor.garage_opensprinkler_water_level', 'last_successfull_weather_call') %}
+        {{ call is not none and
+           (as_timestamp(call, 0) - as_timestamp(ok, 0)) / 3600 >= 11 }}
+    - trigger: template
+      id: recovered
+      value_template: >-
+        {% set call = state_attr('sensor.garage_opensprinkler_water_level', 'last_weather_call') %}
+        {% set ok = state_attr('sensor.garage_opensprinkler_water_level', 'last_successfull_weather_call') %}
+        {{ call is not none and ok is not none and
+           (as_timestamp(call, 0) - as_timestamp(ok, 0)) / 3600 < 1 }}
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: failing
+          sequence:
+            - variables:
+                err: "{{ state_attr(os_entity, 'last_weather_call_error') }}"
+                err_name: "{{ state_attr(os_entity, 'last_weather_call_error_name') or 'unknown' }}"
+                gap_h: >-
+                  {{ ((as_timestamp(state_attr(os_entity, 'last_weather_call'), 0)
+                      - as_timestamp(state_attr(os_entity, 'last_successfull_weather_call'), 0)) / 3600) | round(0) | int }}
+                msg: |
+                  OpenSprinkler's weather updates have failed for about {{ gap_h }} hours
+                  (error {{ err }}: {{ err_name }}). It is holding the watering level at
+                  {{ states(os_entity) }}%. If no update succeeds within 24 hours of the last
+                  good one, it will water at 100%. The weather path is: station KFLWILDW56 to
+                  Weather Underground to weather.opensprinkler.com to the controller.
+            - action: notify.send_message
+              target:
+                entity_id: notify.gmail_to_yang
+              data:
+                title: "OpenSprinkler weather updates failing ({{ gap_h }} h)"
+                message: "{{ msg }}"
+            - action: persistent_notification.create
+              data:
+                notification_id: opensprinkler_weather
+                title: "OpenSprinkler weather updates failing ({{ gap_h }} h)"
+                message: "{{ msg }}"
+        - conditions:
+            - condition: trigger
+              id: recovered
+            # only after an alert: one isolated failed check (gap ~6 h) also flips this trigger
+            - condition: template
+              value_template: >-
+                {% set f = trigger.from_state %}
+                {{ f is not none and f.attributes.last_weather_call is defined and
+                   (as_timestamp(f.attributes.last_weather_call, 0)
+                    - as_timestamp(f.attributes.last_successfull_weather_call, 0)) / 3600 >= 11 }}
+          sequence:
+            - action: persistent_notification.dismiss
+              data:
+                notification_id: opensprinkler_weather
+            - action: notify.send_message
+              target:
+                entity_id: notify.gmail_to_yang
+              data:
+                title: "OpenSprinkler weather updates working again"
+                message: >-
+                  OpenSprinkler's weather update succeeded. The watering level is now
+                  {{ states(os_entity) }}%.
+
 - id: irrig_leak_zone_1_front
   alias: "irrig leak zone 1 front"
   initial_state: true
