@@ -1180,6 +1180,8 @@ scr_frontporch_activity:
               clickAction: "lovelace/last-snaps"
 
 scr_front_door_lights_on:
+  mode: single
+  max_exceeded: silent # several triggers can call this in the same second; the first one turns the light on
   sequence:
     - condition: state
       entity_id: binary_sensor.lum_outdoor_lights_solar_trig
