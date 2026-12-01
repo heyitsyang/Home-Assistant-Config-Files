@@ -3269,3 +3269,27 @@
           tts_text: "Half mile exceeded"
           data:
             car_ui: true
+
+#
+# MASTER CLOSET LIGHT: UP TAP OR CONFIG BUTTON TURNS LIGHT ON
+# The config button sits right under the paddle and gets fat-fingered with "up";
+# when both register together the switch drops the up press locally.
+# The switch has no setting to disable the config button, so treat it as "on".
+# The switch also occasionally drops a plain up tap (still reports it), so
+# re-send "on" for every up tap; it's a no-op when the switch already did it.
+#
+- id: aut_master_closet_config_button_on
+  alias: "aut master closet config button on"
+  initial_state: true
+  mode: single
+  trigger:
+    - platform: mqtt
+      topic: "zigbee2mqtt/Master Closet Lights/action"
+      payload: "config_single"
+    - platform: mqtt
+      topic: "zigbee2mqtt/Master Closet Lights/action"
+      payload: "up_single"
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.master_closet_lights
