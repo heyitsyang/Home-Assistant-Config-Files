@@ -77,45 +77,62 @@
 #
 # HVAC FAULT
 #
-# Fault threshold is 3 degrees
-# Enabling heat_cool mode when actual temperature is
-# ouside of this tolerance will trigger an immediate error notification
+# Main fault threshold is 3 degrees, sunroom 4 degrees (margin is built into
+# the threshold, so there is deliberately no delay_on). Turning a system on, or
+# changing mode, while the actual temperature is outside this tolerance will
+# trigger an immediate fault.
+#
+# availability: when the thermostat is unavailable, or reports the bogus 32F it
+# sends while booting after a power cycle, the sensor goes unavailable instead
+# of computing a fault from a garbage reading (a 32F reading used to raise a
+# false fault in heat mode and clear a real fault in cool mode). Loss of power
+# to the thermostat is alerted separately by aut_hvac_fault /
+# aut_sunroom_hvac_fault (climate entity unavailable for 5 min).
 #
 - binary_sensor:
     - name: "Main HVAC Fault"
       unique_id: main_hvac_fault
       icon: mdi:alert-circle
+      availability: >-
+        {{ states('climate.local_ecobee') not in ['unavailable', 'unknown']
+           and states('sensor.local_ecobee_current_temperature') | float(0) > 40 }}
       state: >-
-        {% if (is_state('climate.local_ecobee', 'cool')) %}
-          {{ ( (states('sensor.local_ecobee_current_temperature') | float(default=0) - state_attr('climate.local_ecobee', 'temperature') 
-              | float | round(2)) > 3 ) }}
-        {% elif (is_state('climate.local_ecobee', 'heat')) %}
-          {{ ( (states('sensor.local_ecobee_current_temperature') | float(default=0) - state_attr('climate.local_ecobee', 'temperature') 
-              | float | round(2)) < -3 ) }}
-        {% elif (is_state('climate.local_ecobee', 'heat_cool')) %}
-          {{
-              (
-                ( (states('sensor.local_ecobee_current_temperature') | float(default=0) - state_attr('climate.local_ecobee', 'target_temp_high')
-                  | float | round(2)) > 3 ) 
-              ) or
-              (
-                ( (states('sensor.local_ecobee_current_temperature') | float(default=0) - state_attr('climate.local_ecobee', 'target_temp_low')
-                  | float | round(2)) < -3 ) 
-              )
-          }}
+        {% set t = states('sensor.local_ecobee_current_temperature') | float(0) %}
+        {% set mode = states('climate.local_ecobee') %}
+        {% set sp = state_attr('climate.local_ecobee', 'temperature') | float(none) %}
+        {% set hi = state_attr('climate.local_ecobee', 'target_temp_high') | float(none) %}
+        {% set lo = state_attr('climate.local_ecobee', 'target_temp_low') | float(none) %}
+        {% if mode == 'cool' and sp is not none %}
+          {{ t - sp > 3 }}
+        {% elif mode == 'heat' and sp is not none %}
+          {{ t - sp < -3 }}
+        {% elif mode == 'heat_cool' and hi is not none and lo is not none %}
+          {{ t - hi > 3 or t - lo < -3 }}
+        {% else %}
+          false
         {% endif %}
 
 - binary_sensor:
     - name: "Sunroom HVAC Fault"
       unique_id: sunroom_hvac_fault
       icon: mdi:alert-circle
+      availability: >-
+        {{ states('climate.sunroom_ac') not in ['unavailable', 'unknown']
+           and states('sensor.mrcool_sunroom_temperature') | float(0) > 40 }}
       state: >-
-        {% if (is_state('climate.sunroom_ac', 'cool')) %}
-          {{ ( (states('sensor.mrcool_sunroom_temperature') | float(default=0) - state_attr('climate.sunroom_ac', 'temperature')
-                | float | abs | round(2)) > 4 ) }}
-        {% elif (is_state('climate.sunroom_ac', 'heat')) %}
-          {{ ( (states('sensor.mrcool_sunroom_temperature') | float(default=0) - state_attr('climate.sunroom_ac', 'temperature')
-                | float | abs | round(2)) > 4 ) }}
+        {% set t = states('sensor.mrcool_sunroom_temperature') | float(0) %}
+        {% set mode = states('climate.sunroom_ac') %}
+        {% set sp = state_attr('climate.sunroom_ac', 'temperature') | float(none) %}
+        {% if sp is none %}
+          false
+        {% elif mode == 'cool' %}
+          {{ t - sp > 4 }}
+        {% elif mode == 'heat' %}
+          {{ t - sp < -4 }}
+        {% elif mode == 'heat_cool' %}
+          {{ (t - sp) | abs > 4 }}
+        {% else %}
+          false
         {% endif %}
 
 #

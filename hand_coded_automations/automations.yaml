@@ -2563,52 +2563,216 @@
 #
 
 - id: aut_hvac_fault
-  alias: "aut hvac fault"
+  alias: "aut main hvac fault"
+  # Alerts on a temperature fault (binary_sensor.main_hvac_fault turns on) or loss of power to the
+  # thermostat (climate.local_ecobee unavailable for 5 min: breaker, condensate drain
+  # float switch, or utility outage - HA itself is on the rack UPS).
+  # - First alert is immediate (fault thresholds already include margin).
+  # - Repeats are muted for 30 min after the last alert sent: power-cycling the
+  #   HVAC makes the reading go unavailable/bogus and the fault re-raise.
+  #   last_triggered only updates when actions run, so muted repeats don't
+  #   extend the window. Separate automation per system so one never mutes the other.
+  # - input_boolean.main_hvac_fault_muted ("Mute until fixed" button on the phone push) silences this
+  #   system while waiting for a repair; aut_hvac_fault_mute clears it after
+  #   24 h with no fault.
   initial_state: true
-  trigger:
-    - platform: state
+  mode: single
+  triggers:
+    - trigger: state
       entity_id: binary_sensor.main_hvac_fault
-      from: "off"
       to: "on"
-    - platform: state
-      entity_id: binary_sensor.sunroom_hvac_fault
-      from: "off"
-      to: "on"
+      id: fault
+    - trigger: state
+      entity_id: climate.local_ecobee
+      to: "unavailable"
+      for: "00:05:00"
+      id: power
+  conditions:
+    # Fault trigger fires from off or unavailable (power restored with the fault
+    # present), but not when the sensor is (re)created by an HA restart or a
+    # template reload (from_state none / restored placeholder).
+    - condition: template
+      value_template: >-
+        {{ trigger.id != 'fault'
+            or (trigger.from_state is not none
+                and not trigger.from_state.attributes.get('restored', false)) }}
+    - condition: state
+      entity_id: input_boolean.main_hvac_fault_muted
+      state: "off"
+    - condition: template
+      value_template: >-
+        {{ this.attributes.last_triggered is none
+            or now() - this.attributes.last_triggered > timedelta(minutes=30) }}
   actions:
+    - variables:
+        msg: >-
+          {%- if trigger.id == 'fault' -%}
+            main house temperature is outside of tolerance!
+          {%- elif 'OB' in states('sensor.rackups_status_data') -%}
+            Utility power outage: main house HVAC is down.
+          {%- else -%}
+            Main house thermostat offline: HVAC may have lost power, check the breaker and drain float switch.
+          {%- endif -%}
     - action: notify.alexa_yellow_ring
       data:
-        message: >-
-          "{{ (trigger.entity_id) | replace('climate.sunroom_ac', 'sun room') 
-              | replace('binary_sensor.main_hvac_fault', 'main house')
-              | replace('binary_sensor.sunroom_hvac_fault', 'sun room')
-              }} temperature is outside of tolerance!"
+        message: "{{ msg }}"
     - action: notify.mobile_app_ys_cell
       data:
         title: "HVAC system fault detected"
-        message: >-
-          "{{ (trigger.entity_id) | replace('climate.sunroom_ac', 'sun room')
-              | replace('binary_sensor.main_hvac_fault', 'main house')
-              | replace('binary_sensor.sunroom_hvac_fault', 'sun room')
-              }} temperature is outside of tolerance!"
+        message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
+          actions:
+            - action: HVAC_MUTE_MAIN
+              title: "Mute until fixed"
     - action: notify.mobile_app_kt_cell
       data:
         title: "HVAC system fault detected"
-        message: >-
-          "{{ (trigger.entity_id) | replace('climate.sunroom_ac', 'sun room')
-              | replace('binary_sensor.main_hvac_fault', 'main house')
-              | replace('binary_sensor.sunroom_hvac_fault', 'sun room')
-              }} temperature is outside of tolerance!"
+        message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
+          actions:
+            - action: HVAC_MUTE_MAIN
+              title: "Mute until fixed"
     - action: script.scr_say_phrase
       data:
-        message: >-
-          "{{ (trigger.entity_id) | replace('climate.sunroom_ac', 'sun room') 
-              | replace('binary_sensor.main_hvac_fault', 'main house')
-              | replace('binary_sensor.sunroom_hvac_fault', 'sun room')
-              }} temperature is outside of tolerance!"
+        message: "{{ msg }}"
+
+- id: aut_sunroom_hvac_fault
+  alias: "aut sunroom hvac fault"
+  # Alerts on a temperature fault (binary_sensor.sunroom_hvac_fault turns on) or loss of power to the
+  # thermostat (climate.sunroom_ac unavailable for 5 min: breaker, condensate drain
+  # float switch, or utility outage - HA itself is on the rack UPS).
+  # - First alert is immediate (fault thresholds already include margin).
+  # - Repeats are muted for 30 min after the last alert sent: power-cycling the
+  #   HVAC makes the reading go unavailable/bogus and the fault re-raise.
+  #   last_triggered only updates when actions run, so muted repeats don't
+  #   extend the window. Separate automation per system so one never mutes the other.
+  # - input_boolean.sunroom_hvac_fault_muted ("Mute until fixed" button on the phone push) silences this
+  #   system while waiting for a repair; aut_hvac_fault_mute clears it after
+  #   24 h with no fault.
+  initial_state: true
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.sunroom_hvac_fault
+      to: "on"
+      id: fault
+    - trigger: state
+      entity_id: climate.sunroom_ac
+      to: "unavailable"
+      for: "00:05:00"
+      id: power
+  conditions:
+    # Fault trigger fires from off or unavailable (power restored with the fault
+    # present), but not when the sensor is (re)created by an HA restart or a
+    # template reload (from_state none / restored placeholder).
+    - condition: template
+      value_template: >-
+        {{ trigger.id != 'fault'
+            or (trigger.from_state is not none
+                and not trigger.from_state.attributes.get('restored', false)) }}
+    - condition: state
+      entity_id: input_boolean.sunroom_hvac_fault_muted
+      state: "off"
+    - condition: template
+      value_template: >-
+        {{ this.attributes.last_triggered is none
+            or now() - this.attributes.last_triggered > timedelta(minutes=30) }}
+  actions:
+    - variables:
+        msg: >-
+          {%- if trigger.id == 'fault' -%}
+            sun room temperature is outside of tolerance!
+          {%- elif 'OB' in states('sensor.rackups_status_data') -%}
+            Utility power outage: sun room HVAC is down.
+          {%- else -%}
+            Sun room thermostat offline: HVAC may have lost power, check the breaker and drain float switch.
+          {%- endif -%}
+    - action: notify.alexa_yellow_ring
+      data:
+        message: "{{ msg }}"
+    - action: notify.mobile_app_ys_cell
+      data:
+        title: "HVAC system fault detected"
+        message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
+        data:
+          car_ui: true
+          actions:
+            - action: HVAC_MUTE_SUNROOM
+              title: "Mute until fixed"
+    - action: notify.mobile_app_kt_cell
+      data:
+        title: "HVAC system fault detected"
+        message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
+        data:
+          car_ui: true
+          actions:
+            - action: HVAC_MUTE_SUNROOM
+              title: "Mute until fixed"
+    - action: script.scr_say_phrase
+      data:
+        message: "{{ msg }}"
+
+- id: aut_hvac_fault_mute
+  alias: "aut hvac fault mute"
+  # "Mute until fixed" for aut_hvac_fault / aut_sunroom_hvac_fault: set from the
+  # phone push button (or the helper on the dashboard), cleared after the
+  # system has gone 24 h with no fault (sensor off, not unavailable).
+  # Note: an HA restart restarts the 24 h count.
+  initial_state: true
+  mode: queued
+  triggers:
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: HVAC_MUTE_MAIN
+      id: mute_main
+    - trigger: event
+      event_type: mobile_app_notification_action
+      event_data:
+        action: HVAC_MUTE_SUNROOM
+      id: mute_sunroom
+    - trigger: state
+      entity_id: binary_sensor.main_hvac_fault
+      to: "off"
+      for: "24:00:00"
+      id: clear_main
+    - trigger: state
+      entity_id: binary_sensor.sunroom_hvac_fault
+      to: "off"
+      for: "24:00:00"
+      id: clear_sunroom
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: mute_main
+          sequence:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.main_hvac_fault_muted
+        - conditions:
+            - condition: trigger
+              id: mute_sunroom
+          sequence:
+            - action: input_boolean.turn_on
+              target:
+                entity_id: input_boolean.sunroom_hvac_fault_muted
+        - conditions:
+            - condition: trigger
+              id: clear_main
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.main_hvac_fault_muted
+        - conditions:
+            - condition: trigger
+              id: clear_sunroom
+          sequence:
+            - action: input_boolean.turn_off
+              target:
+                entity_id: input_boolean.sunroom_hvac_fault_muted
 
 - id: aut_lab_rack_fan_fault
   alias: "aut rack fan fault"
