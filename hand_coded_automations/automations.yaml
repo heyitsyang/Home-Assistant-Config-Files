@@ -2574,7 +2574,7 @@
   #   extend the window. Separate automation per system so one never mutes the other.
   # - input_boolean.main_hvac_fault_muted ("Mute until fixed" button on the phone push) silences this
   #   system while waiting for a repair; aut_hvac_fault_mute clears it after
-  #   24 h with no fault.
+  #   12 h with no fault.
   initial_state: true
   mode: single
   triggers:
@@ -2650,7 +2650,7 @@
   #   extend the window. Separate automation per system so one never mutes the other.
   # - input_boolean.sunroom_hvac_fault_muted ("Mute until fixed" button on the phone push) silences this
   #   system while waiting for a repair; aut_hvac_fault_mute clears it after
-  #   24 h with no fault.
+  #   12 h with no fault.
   initial_state: true
   mode: single
   triggers:
@@ -2718,8 +2718,8 @@
   alias: "aut hvac fault mute"
   # "Mute until fixed" for aut_hvac_fault / aut_sunroom_hvac_fault: set from the
   # phone push button (or the helper on the dashboard), cleared after the
-  # system has gone 24 h with no fault (sensor off, not unavailable).
-  # Note: an HA restart restarts the 24 h count.
+  # system has gone 12 h with no fault (sensor off, not unavailable).
+  # Note: an HA restart restarts the 12 h count.
   initial_state: true
   mode: queued
   triggers:
@@ -2736,12 +2736,12 @@
     - trigger: state
       entity_id: binary_sensor.main_hvac_fault
       to: "off"
-      for: "24:00:00"
+      for: "12:00:00"
       id: clear_main
     - trigger: state
       entity_id: binary_sensor.sunroom_hvac_fault
       to: "off"
-      for: "24:00:00"
+      for: "12:00:00"
       id: clear_sunroom
   actions:
     - choose:
