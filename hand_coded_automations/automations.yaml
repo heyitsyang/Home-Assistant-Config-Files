@@ -1948,6 +1948,14 @@
       entity_id: binary_sensor.frontporch_motion
       to: "on"
   conditions:
+    - condition: template # Frigate (or HA) not just (re)started: on reconnect every Frigate sensor goes
+      # unavailable -> off, which the 60s "other camera was active" window below counted as activity, and
+      # the porch camera's motion detector fires while it re-learns the background (12-06 4:35 PM false
+      # visitor announcement right after a Frigate restart). The detect switches' last_changed marks the reconnect.
+      value_template: >-
+        {% set ago = now() - timedelta(minutes=2) %}
+        {{ expand('switch.frontporch_detect', 'switch.driveway_detect', 'switch.doorbell_detect')
+           | rejectattr('last_changed', 'lt', ago) | list | count == 0 }}
     - condition: template # new triggers only: the other camera was active within the last 60s
       value_template: >-
         {% if trigger.id in ['driveway_after_porch', 'porch_after_driveway'] %}
