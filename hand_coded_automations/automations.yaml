@@ -3481,3 +3481,50 @@
     - action: light.turn_on
       target:
         entity_id: light.master_closet_lights
+
+#
+# ROSIE WEEKLY CLEANING
+# Day, time, mode (Vacuum / Vacuum then Mop) and on/off are UI helpers on the
+# Household > Appliances card. Skips the week if anyone is home, guest mode
+# or extended absence is on, or Rosie isn't docked at the scheduled time.
+#
+- id: aut_rosie_weekly_clean
+  alias: "aut rosie weekly clean"
+  initial_state: true
+  mode: single
+  trigger:
+    - platform: time
+      at: input_datetime.rosie_weekly_clean_time
+  conditions:
+    - condition: state
+      entity_id: input_boolean.rosie_weekly_clean_enabled
+      state: "on"
+    - condition: template
+      value_template: "{{ now().strftime('%A') == states('input_select.rosie_weekly_clean_day') }}"
+    - condition: state # nobody home
+      entity_id:
+        - person.yang
+        - person.karen
+      state: "not_home"
+    - condition: state
+      entity_id: input_boolean.inp_bool_guest_mode
+      state: "off"
+    - condition: state
+      entity_id: input_boolean.inp_bool_extended_absence_mode
+      state: "off"
+    - condition: state
+      entity_id: vacuum.rosie
+      state: "docked"
+  actions:
+    - action: select.select_option
+      target:
+        entity_id: select.rosie_cleaning_mode
+      data:
+        option: >-
+          {{ 'mopping_after_sweeping'
+             if is_state('input_select.rosie_weekly_clean_mode', 'Vacuum then Mop')
+             else 'sweeping' }}
+    - delay: 00:00:05
+    - action: vacuum.start
+      target:
+        entity_id: vacuum.rosie
