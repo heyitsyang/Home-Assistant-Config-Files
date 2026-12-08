@@ -591,7 +591,7 @@
   max_exceeded: silent
   trigger:
     - platform: state
-      entity_id: climate.local_ecobee
+      entity_id: climate.main_house_thermostat
       from: "cool" # i.e. if switched to heat or heat_cool mode
   actions:
     - action: climate.turn_off
@@ -605,7 +605,7 @@
   max_exceeded: silent
   trigger:
     - platform: state
-      entity_id: climate.local_ecobee
+      entity_id: climate.main_house_thermostat
       to: "cool"
   actions:
     - action: climate.turn_on
@@ -2321,7 +2321,7 @@
   actions:
     - action: climate.turn_off
       target:
-        entity_id: climate.local_ecobee
+        entity_id: climate.main_house_thermostat
     - action: input_select.select_option
       entity_id: input_select.inp_sel_saved_sunroom_hvac
       data:
@@ -2345,7 +2345,7 @@
   actions:
     - action: climate.turn_on
       target:
-        entity_id: climate.local_ecobee
+        entity_id: climate.main_house_thermostat
     - action: climate.set_hvac_mode
       entity_id: climate.sunroom_ac
       data:
@@ -2573,7 +2573,7 @@
 - id: aut_hvac_fault
   alias: "aut main hvac fault"
   # Alerts on a temperature fault (binary_sensor.main_hvac_fault turns on) or loss of power to the
-  # thermostat (climate.local_ecobee unavailable for 5 min: breaker, condensate drain
+  # thermostat (climate.main_house_thermostat unavailable for 5 min: breaker, condensate drain
   # float switch, or utility outage - HA itself is on the rack UPS).
   # - First alert is immediate (fault thresholds already include margin).
   # - Repeats are muted for 30 min after the last alert sent: power-cycling the
@@ -2591,7 +2591,7 @@
       to: "on"
       id: fault
     - trigger: state
-      entity_id: climate.local_ecobee
+      entity_id: climate.main_house_thermostat
       to: "unavailable"
       for: "00:05:00"
       id: power

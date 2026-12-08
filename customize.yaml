@@ -48,7 +48,7 @@ binary_sensor.sun_room_window_4_open:
   icon: mdi:window-closed
 climate.sunroom_ac:
   friendly_name: Sunroom
-climate.local_ecobee:
+climate.main_house_thermostat:
   friendly_name: Main House
 cover.garage_doors:
   friendly_name: Garage doors
@@ -108,19 +108,19 @@ person.yang:
   entity_picture: /local/avatars/ys.jpg
 person.karen:
   entity_picture: /local/avatars/kt.jpg
-sensor.local_ecobee_current_temperature:
+sensor.main_house_thermostat_temperature:
   friendly_name: Thermostat Temperature
   icon: mdi:thermometer
   device_class: temperature
-sensor.local_ecobee_current_humidity:
+sensor.main_house_thermostat_humidity:
   friendly_name: Thermostat Humidity
   icon: mdi:water-percent
   device_class: humidity
-sensor.local_ecobee_master_bedrm_temperature:
+sensor.master_bedroom_remote_temperature:
   friendly_name: Master Bedroom Temperature
   icon: mdi:thermometer
   device_class: temperature
-sensor.local_ecobee_guest_suite_temperature:
+sensor.guest_suite_remote_temperature:
   friendly_name: Guest Suite Temperature
   icon: mdi:thermometer
   device_class: temperature

@@ -94,14 +94,14 @@
       unique_id: main_hvac_fault
       icon: mdi:alert-circle
       availability: >-
-        {{ states('climate.local_ecobee') not in ['unavailable', 'unknown']
-           and states('sensor.local_ecobee_current_temperature') | float(0) > 40 }}
+        {{ states('climate.main_house_thermostat') not in ['unavailable', 'unknown']
+           and states('sensor.main_house_thermostat_temperature') | float(0) > 40 }}
       state: >-
-        {% set t = states('sensor.local_ecobee_current_temperature') | float(0) %}
-        {% set mode = states('climate.local_ecobee') %}
-        {% set sp = state_attr('climate.local_ecobee', 'temperature') | float(none) %}
-        {% set hi = state_attr('climate.local_ecobee', 'target_temp_high') | float(none) %}
-        {% set lo = state_attr('climate.local_ecobee', 'target_temp_low') | float(none) %}
+        {% set t = states('sensor.main_house_thermostat_temperature') | float(0) %}
+        {% set mode = states('climate.main_house_thermostat') %}
+        {% set sp = state_attr('climate.main_house_thermostat', 'temperature') | float(none) %}
+        {% set hi = state_attr('climate.main_house_thermostat', 'target_temp_high') | float(none) %}
+        {% set lo = state_attr('climate.main_house_thermostat', 'target_temp_low') | float(none) %}
         {% if mode == 'cool' and sp is not none %}
           {{ t - sp > 3 }}
         {% elif mode == 'heat' and sp is not none %}
@@ -362,7 +362,7 @@
 - sensor:
     - name: ecobee_avg_indoor_temperature # ecobee current temp is the average of all ecobee sensors
       unique_id: ecobee_avg_indoor_temperature
-      state: "{{ state_attr('climate.local_ecobee','current_temperature') }}"
+      state: "{{ state_attr('climate.main_house_thermostat','current_temperature') }}"
       unit_of_measurement: "°F"
 
 - sensor:
