@@ -135,6 +135,23 @@
           false
         {% endif %}
 
+# Unavailable faults: the thermostat has been unavailable for 5 min (same
+# condition as the power-loss alert in aut_hvac_fault / aut_sunroom_hvac_fault).
+# Shown on the Climate Control dashboard next to the temperature faults.
+- binary_sensor:
+    - name: "Main HVAC Unavailable Fault"
+      unique_id: main_hvac_unavailable_fault
+      icon: mdi:power-plug-off
+      delay_on: "00:05:00"
+      state: "{{ is_state('climate.main_house_thermostat', 'unavailable') }}"
+
+- binary_sensor:
+    - name: "Sunroom HVAC Unavailable Fault"
+      unique_id: sunroom_hvac_unavailable_fault
+      icon: mdi:power-plug-off
+      delay_on: "00:05:00"
+      state: "{{ is_state('climate.sunroom_ac', 'unavailable') }}"
+
 #
 # CURRENT SENSING SENSORS
 #

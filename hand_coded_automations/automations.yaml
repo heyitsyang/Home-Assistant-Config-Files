@@ -2571,7 +2571,7 @@
 #
 
 - id: aut_hvac_fault
-  alias: "aut main hvac fault"
+  alias: "aut main hvac temperature or unavailable fault"
   # Alerts on a temperature fault (binary_sensor.main_hvac_fault turns on) or loss of power to the
   # thermostat (climate.main_house_thermostat unavailable for 5 min: breaker, condensate drain
   # float switch, or utility outage - HA itself is on the rack UPS).
@@ -2613,6 +2613,14 @@
             or now() - this.attributes.last_triggered > timedelta(minutes=30) }}
   actions:
     - variables:
+        title: >-
+          {%- if trigger.id == 'fault' -%}
+            Main HVAC Temperature Fault
+          {%- elif 'OB' in states('sensor.rackups_status_data') -%}
+            Main HVAC Power Outage
+          {%- else -%}
+            Main HVAC Unavailable Fault
+          {%- endif -%}
         msg: >-
           {%- if trigger.id == 'fault' -%}
             main house temperature is outside of tolerance!
@@ -2626,7 +2634,7 @@
         message: "{{ msg }}"
     - action: notify.mobile_app_ys_cell
       data:
-        title: "HVAC system fault detected"
+        title: "{{ title }}"
         message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
@@ -2635,7 +2643,7 @@
               title: "Mute until fixed"
     - action: notify.mobile_app_kt_cell
       data:
-        title: "HVAC system fault detected"
+        title: "{{ title }}"
         message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
@@ -2647,7 +2655,7 @@
         message: "{{ msg }}"
 
 - id: aut_sunroom_hvac_fault
-  alias: "aut sunroom hvac fault"
+  alias: "aut sunroom hvac temperature or unavailable fault"
   # Alerts on a temperature fault (binary_sensor.sunroom_hvac_fault turns on) or loss of power to the
   # thermostat (climate.sunroom_ac unavailable for 5 min: breaker, condensate drain
   # float switch, or utility outage - HA itself is on the rack UPS).
@@ -2689,6 +2697,14 @@
             or now() - this.attributes.last_triggered > timedelta(minutes=30) }}
   actions:
     - variables:
+        title: >-
+          {%- if trigger.id == 'fault' -%}
+            Sunroom HVAC Temperature Fault
+          {%- elif 'OB' in states('sensor.rackups_status_data') -%}
+            Sunroom HVAC Power Outage
+          {%- else -%}
+            Sunroom HVAC Unavailable Fault
+          {%- endif -%}
         msg: >-
           {%- if trigger.id == 'fault' -%}
             sun room temperature is outside of tolerance!
@@ -2702,7 +2718,7 @@
         message: "{{ msg }}"
     - action: notify.mobile_app_ys_cell
       data:
-        title: "HVAC system fault detected"
+        title: "{{ title }}"
         message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
@@ -2711,7 +2727,7 @@
               title: "Mute until fixed"
     - action: notify.mobile_app_kt_cell
       data:
-        title: "HVAC system fault detected"
+        title: "{{ title }}"
         message: "(Pull down on this notification for the Mute until fixed button.) {{ msg }}"
         data:
           car_ui: true
