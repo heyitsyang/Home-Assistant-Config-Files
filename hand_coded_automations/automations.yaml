@@ -1945,8 +1945,8 @@
       to: "on"
     - platform: state
       id: porch_after_driveway
-      entity_id: binary_sensor.frontporch_motion
-      to: "on"
+      entity_id: binary_sensor.frontporch_motion_ignore_light_change # porch motion minus the ~53 s the camera
+      to: "on"                                                   # reports whenever the front door lights switch
   conditions:
     - condition: template # Frigate (or HA) not just (re)started: on reconnect every Frigate sensor goes
       # unavailable -> off, which the 60s "other camera was active" window below counted as activity, and
@@ -1959,7 +1959,7 @@
     - condition: template # new triggers only: the other camera was active within the last 60s
       value_template: >-
         {% if trigger.id in ['driveway_after_porch', 'porch_after_driveway'] %}
-          {% set other = states.binary_sensor.frontporch_motion if trigger.id == 'driveway_after_porch'
+          {% set other = states.binary_sensor.frontporch_motion_ignore_light_change if trigger.id == 'driveway_after_porch'
                          else states.binary_sensor.driveway_zone_person_occupancy %}
           {{ other is not none and (other.state == 'on'
              or other.last_changed > now() - timedelta(seconds=60)) }}

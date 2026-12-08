@@ -467,6 +467,39 @@
       state: "{{ (states('sensor.air_handler_runtime_14_days') | float / 14) | round(1) }}"
 
 #
+# FRONT PORCH MOTION, IGNORING THE FRONT DOOR LIGHTS SWITCHING
+# The frontporch camera reports ~53 s of "motion" every time the front door lights turn on or off
+# (starts ~0.9 s after the switch reports; seen from -1.5 s to +4.9 s, 20 of 20 cases 11-30..12-07).
+# Used by aut_frontporch_activity's driveway+porch ("toss and go") triggers: the lights coming on for
+# a resident walking down the driveway caused false visitor announcements (11-30 6:21 PM, 12-07 7:31 PM x3).
+# Goes on 3 s after porch motion starts (so the switch's report has arrived) unless the switch
+# changed within 6 s before / 3 s after the motion started; goes off when porch motion ends.
+#
+- trigger:
+    - trigger: state
+      entity_id: binary_sensor.frontporch_motion
+      to: "on"
+      for:
+        seconds: 3
+      id: "on"
+    - trigger: state
+      entity_id: binary_sensor.frontporch_motion
+      from: "on"
+      id: "off"
+  binary_sensor:
+    - name: "Frontporch Motion Ignore Light Change"
+      unique_id: frontporch_motion_ignore_light_change
+      device_class: motion
+      state: >-
+        {% if trigger.id == 'off' %}
+          false
+        {% else %}
+          {% set sw = states.switch.front_door_lights %}
+          {% set gap = sw.last_changed.timestamp() - trigger.to_state.last_changed.timestamp() if sw is not none else 999 %}
+          {{ not (-6 <= gap <= 3) }}
+        {% endif %}
+
+#
 # MISC SENSORS
 #
 
