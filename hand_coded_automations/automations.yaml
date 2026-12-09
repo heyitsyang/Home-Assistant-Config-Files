@@ -796,6 +796,29 @@
           (peak {{ state_attr('sensor.irrig_report_valve_leak_gallons', 'maxGPM') }} GPM)
           were measured between watering cycles or when the valves should have been off.
 
+# Irrigation leak monitor offline. The heartbeat sensor has expire_after (mqtt.yaml), so it goes
+# unavailable 75 min after the last 30-min heartbeat. HA restarts also flip it unavailable for
+# ~2s before the retained message reloads; the 5-min `for:` ignores that.
+# Added 12-09 after the device sat unpowered 11-17..12-09 (controller swap) with no alert.
+- id: aut_irrig_monitor_offline_notify
+  alias: "aut irrig monitor offline notify"
+  initial_state: true
+  mode: single
+  trigger:
+    - platform: state
+      entity_id: sensor.irrig_last_idle_heartbeat
+      to: "unavailable"
+      for: "00:05:00"
+  actions:
+    - action: notify.mobile_app_ys_cell
+      data:
+        title: "Irrigation leak monitor offline"
+        message: |
+          No heartbeat from the irrigation leak monitor for over 75 minutes
+          (it checks in every 30). Irrigation leaks are not being watched.
+          Check its 24VAC power from the sprinkler controller and WiFi
+          (irrig-leak.shencentral.net).
+
 # Slow seep detection - catches what aut_irrig_valve_leak_notify above structurally cannot.
 #
 # The device counts one pulse per gallon and ends a session after 90s of silence, so a seep

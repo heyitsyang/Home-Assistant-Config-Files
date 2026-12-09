@@ -44,9 +44,15 @@ sensor:
     qos: 0
 
   # irrigation leak sensors
+  # Heartbeat arrives every 30 min (HEARTBEAT_SECS 1800). expire_after turns the sensor
+  # unavailable after 2.5 missed beats so aut_irrig_monitor_offline_notify can tell a dead
+  # device from a quiet one. Without it, the retained message is reloaded on every HA restart
+  # and the sensor looks fresh forever (11-17..12-09 the device was unpowered and nothing noticed).
   - unique_id: irrig_last_idle_heartbeat
     name: "Irrig Last Idle Heartbeat"
     state_topic: "irrig_leak/idle/time_stamp"
+    device_class: timestamp
+    expire_after: 4500
     qos: 0
 
   - unique_id: irrig_wifi_ssid
@@ -76,9 +82,12 @@ sensor:
     unit_of_measurement: "°F"
     qos: 0
 
+  # The device's own clock, so this is the real report time - unlike last_updated, which every
+  # HA restart bumps when the retained message is reloaded.
   - unique_id: irrig_last_report_time
     name: "Irrig Last Report Time"
     state_topic: "irrig_leak/report/time_stamp"
+    device_class: timestamp
     qos: 0
 
   - unique_id: irrig_report_tot_gallons_all_zones
