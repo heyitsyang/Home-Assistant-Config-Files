@@ -2026,6 +2026,65 @@
     - action: script.scr_frontporch_activity
 
 #
+# FRONT PORCH PACKAGE REMINDER (12-14)
+# A visitor announcement is usually a courier; when home we normally open the front door within a few
+# minutes. If the front door stays closed for 10 min after a visitor announcement and someone is home,
+# remind once. Not dependent on Frigate package detection (it has missed packages, never false-alarmed):
+# Frigate only picks the wording. image.frontporch_package changes whenever Frigate saves a package
+# snapshot, even for 1-3 s detections that HA's package occupancy sensors miss (last_changed also
+# resets on HA restart: worst case the "package" wording after a restart).
+# Replay 11-30..12-14 (someone home, door closed 10 min): 5 reminders = 2 real sitting packages
+# (12-03 3:09 PM, 12-07 12:26 PM) + 3 false visitor announcements whose causes are fixed
+# (11-30 garage exit, 12-06 Frigate restart, 12-07 garbage trip). Away: nothing extra (user 12-14).
+#
+- id: aut_frontporch_package_reminder
+  alias: "aut frontporch package reminder"
+  mode: single # one reminder per visit: further announcements during the 10 min wait are ignored
+  max_exceeded: silent
+  initial_state: true
+  trigger:
+    - platform: state # every visitor announcement run of aut_frontporch_activity
+      entity_id: automation.aut_frontporch_activity
+      attribute: last_triggered
+  conditions:
+    - condition: state # someone home: same BT/GPS test as scr_frontporch_activity (router presence lags ~20 min)
+      entity_id:
+        - device_tracker.ys_cell_ble
+        - device_tracker.ys_cell_gps
+        - device_tracker.kt_cell_ble
+        - device_tracker.kt_cell_gps
+      state: "home"
+      match: any
+  actions:
+    - variables:
+        visit: "{{ now().timestamp() }}"
+    - wait_for_trigger:
+        - trigger: state
+          entity_id: binary_sensor.front_door_open
+          to: "on"
+      timeout: "00:10:00"
+      continue_on_timeout: true
+    - condition: template # stop if the front door opened
+      value_template: "{{ wait.trigger is none }}"
+    - condition: state # still someone home
+      entity_id:
+        - device_tracker.ys_cell_ble
+        - device_tracker.ys_cell_gps
+        - device_tracker.kt_cell_ble
+        - device_tracker.kt_cell_gps
+      state: "home"
+      match: any
+    - action: script.turn_on # scr_say_phrase skips outside announcement hours
+      entity_id: script.scr_say_phrase
+      data:
+        variables:
+          message: >-
+            {% set img = states.image.frontporch_package %}
+            {{ 'There is a package on the front porch'
+               if img is not none and img.last_changed.timestamp() > visit | float(0) - 300
+               else 'You missed a visitor at the front door a few minutes ago' }}
+
+#
 # FRONT DOOR LIGHTS INACTIVITY & ARRIVAL TIMEOUT
 #
 - id: aut_front_door_lights_timeout
