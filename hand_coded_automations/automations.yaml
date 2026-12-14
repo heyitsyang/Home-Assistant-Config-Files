@@ -1969,7 +1969,22 @@
     - platform: state
       id: porch_after_driveway
       entity_id: binary_sensor.frontporch_motion_ignore_light_change # porch motion minus the ~53 s the camera
-      to: "on"                                                   # reports whenever the front door lights switch
+      to: "on"                    # reports whenever the front door lights switch (filtered only while a garage door is open)
+    # Package dropped in frontporch_zone: backup for when the driveway camera misses the courier
+    # (12-13 5:09 PM toss-and-go miss: the light-change filter, then unconditional, masked the porch motion;
+    # no porch person zone saw them). Frigate's HA package occupancy/count sensors never change for these short detections,
+    # so use Frigate's MQTT tracked-object events. Fires once per package: when the event is first published
+    # already in the zone, or on the update where it enters the zone. 12 in-zone package events 11-29..12-13
+    # all coincided with an announcement except this one.
+    - platform: mqtt
+      id: porch_package
+      topic: frigate/events
+      payload: "on"
+      value_template: >-
+        {% set a = value_json.after %}
+        {% set b = value_json.before %}
+        {{ 'on' if a.camera == 'frontporch' and a.label == 'package' and 'frontporch_zone' in a.entered_zones
+           and (value_json.type == 'new' or 'frontporch_zone' not in b.entered_zones) else 'off' }}
   conditions:
     - condition: template # Frigate (or HA) not just (re)started: on reconnect every Frigate sensor goes
       # unavailable -> off, which the 60s "other camera was active" window below counted as activity, and

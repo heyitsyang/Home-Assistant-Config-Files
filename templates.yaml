@@ -484,13 +484,20 @@
       state: "{{ (states('sensor.air_handler_runtime_14_days') | float / 14) | round(1) }}"
 
 #
-# FRONT PORCH MOTION, IGNORING THE FRONT DOOR LIGHTS SWITCHING
+# FRONT PORCH MOTION, IGNORING THE FRONT DOOR LIGHTS SWITCHING (WHILE A GARAGE DOOR IS OPEN)
 # The frontporch camera reports ~53 s of "motion" every time the front door lights turn on or off
 # (starts ~0.9 s after the switch reports; seen from -1.5 s to +4.9 s, 20 of 20 cases 11-30..12-07).
 # Used by aut_frontporch_activity's driveway+porch ("toss and go") triggers: the lights coming on for
 # a resident walking down the driveway caused false visitor announcements (11-30 6:21 PM, 12-07 7:31 PM x3).
 # Goes on 3 s after porch motion starts (so the switch's report has arrived) unless the switch
 # changed within 6 s before / 3 s after the motion started; goes off when porch motion ends.
+# The filter applies only while a garage door is open (12-13): with the garage doors closed, light-change
+# motion can only come from someone outside, and filtering it then hid a night toss-and-go delivery
+# (12-13 5:09 PM: courier's walk turned the lights on 1.35 s before the porch motion). Both false-alarm
+# cases had a garage door open (12-07 garbage trips) or just moved (11-30, blocked by the automation's
+# garage condition). Front door trips need no filter: aut_front_door_opening turns the lights on as the
+# door opens, inside the automation's 2-min front door block. Replay 11-27..12-13: 2 extra announcements,
+# both real deliveries (11-28 3:06 PM, 12-13 5:09 PM); the 12-07 7:31-7:32 PM false trio still blocked.
 #
 - trigger:
     - trigger: state
@@ -511,9 +518,11 @@
         {% if trigger.id == 'off' %}
           false
         {% else %}
+          {% set garage_open = expand('cover.large_garage_door', 'cover.small_garage_door')
+                               | rejectattr('state', 'eq', 'closed') | list | count > 0 %}
           {% set sw = states.switch.front_door_lights %}
           {% set gap = sw.last_changed.timestamp() - trigger.to_state.last_changed.timestamp() if sw is not none else 999 %}
-          {{ not (-6 <= gap <= 3) }}
+          {{ not (garage_open and -6 <= gap <= 3) }}
         {% endif %}
 
 #
