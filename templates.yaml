@@ -559,6 +559,43 @@
       in_zones: >-
         {{ ['zone.home'] if states('sensor.kt_cell_ble_room') != 'not_home' else [] }}
 
+#
+# PHONE WIFI NETWORK - Companion app SSID with the cars' AAWireless (Android Auto)
+#   networks shown by car name. Cars are shared. The IDs are the AAWireless unit
+#   designations; matched anywhere in the SSID (case-insensitive). Unmatched
+#   SSIDs pass through unchanged.
+#
+
+- sensor:
+    - name: ys_cell_network
+      unique_id: ys_cell_network
+      icon: >-
+        {% set ssid = states('sensor.ys_cell_wi_fi_connection') | lower %}
+        {{ 'mdi:car-connected' if '929200f8' in ssid or '2ded7f26' in ssid else 'mdi:wifi' }}
+      state: >-
+        {% set ssid = states('sensor.ys_cell_wi_fi_connection') %}
+        {% set cars = {'929200f8': 'Tucson', '2ded7f26': 'Niro'} %}
+        {% set ns = namespace(name=ssid) %}
+        {% for id, car in cars.items() if id in ssid | lower %}
+          {% set ns.name = car %}
+        {% endfor %}
+        {{ ns.name }}
+
+- sensor:
+    - name: kt_cell_network
+      unique_id: kt_cell_network
+      icon: >-
+        {% set ssid = states('sensor.kt_cell_wi_fi_connection') | lower %}
+        {{ 'mdi:car-connected' if '929200f8' in ssid or '2ded7f26' in ssid else 'mdi:wifi' }}
+      state: >-
+        {% set ssid = states('sensor.kt_cell_wi_fi_connection') %}
+        {% set cars = {'929200f8': 'Tucson', '2ded7f26': 'Niro'} %}
+        {% set ns = namespace(name=ssid) %}
+        {% for id, car in cars.items() if id in ssid | lower %}
+          {% set ns.name = car %}
+        {% endfor %}
+        {{ ns.name }}
+
 - sensor:
     - name: validated_water_static_pressure_test_result
       unique_id: validated_static_pressure_test_result
